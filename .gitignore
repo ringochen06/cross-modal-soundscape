@@ -1,0 +1,64 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Environment and secrets
+.env
+.env.local
+*.local
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project-specific
+.clip_cache/
+*.npy
+# Keep folder structure, ignore media (see .gitkeep in each)
+audio/*
+!audio/.gitkeep
+image/*
+!image/.gitkeep
+# Your local mapping (copy from audio_mapping.template.json)
+audio_mapping.json
+
+# SuperCollider (optional)
+# *.scsyndef
+# *.scg
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Logs and temp
+*.log
+tmp/
+temp/
+.cache/
