@@ -4,3 +4,4 @@ Pillow
 huggingface_hub
 numpy
 python-osc
+opencv-python

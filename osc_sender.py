@@ -24,13 +24,17 @@ class SoundscapeOscSender:
         label: str,
         preset_index: int,
         energy: float,
+        contrast: float,
+        edge_density: float,
+        bright_q1: float,
+        bright_q2: float,
+        bright_q3: float,
+        bright_q4: float,
     ) -> None:
         """
-        Send selection info to SuperCollider.
-
-        Arguments are kept simple and strongly typed so they are easy to unpack
-        in SuperCollider's OSCdef:
-          [sample_id, file_path, label, preset_index, energy]
+        Message layout in SuperCollider OSCdef:
+        [sample_id, file_path, label, preset_index, energy,
+         contrast, edge_density, bright_q1..bright_q4]
         """
         self.client.send_message(
             self.config.address,
@@ -40,12 +44,17 @@ class SoundscapeOscSender:
                 str(label),
                 int(preset_index),
                 float(energy),
+                float(contrast),
+                float(edge_density),
+                float(bright_q1),
+                float(bright_q2),
+                float(bright_q3),
+                float(bright_q4),
             ],
         )
 
 
 if __name__ == "__main__":
-    # Manual test: python osc_sender.py
     sender = SoundscapeOscSender()
     sender.send_selection(
         sample_id="test_sample",
@@ -53,6 +62,12 @@ if __name__ == "__main__":
         label="test_label",
         preset_index=0,
         energy=0.5,
+        contrast=0.4,
+        edge_density=0.3,
+        bright_q1=0.5,
+        bright_q2=0.7,
+        bright_q3=0.4,
+        bright_q4=0.6,
     )
     print("Sent test OSC message to SuperCollider.")
 

@@ -41,12 +41,17 @@ Thumbs.db
 # Project-specific
 .clip_cache/
 *.npy
+
+# C++ 
+cpp/cmake-build-*/
+cpp/out/
+compile_commands.json
 # Keep folder structure, ignore media (see .gitkeep in each)
 audio/*
 !audio/.gitkeep
 image/*
 !image/.gitkeep
-# Your local mapping (copy from audio_mapping.template.json)
+# Your local mapping (not committed)
 audio_mapping.json
 
 # SuperCollider (optional)
