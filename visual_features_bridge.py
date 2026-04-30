@@ -56,4 +56,6 @@ def extract_visual_features(image_path: Path, project_root: Path | None = None) 
         "bright_q2": float(data["bright_q2"]),
         "bright_q3": float(data["bright_q3"]),
         "bright_q4": float(data["bright_q4"]),
+        "saturation": float(data.get("saturation", 0.5)),
+        "color_warmth": float(data.get("color_warmth", 0.5)),
     }

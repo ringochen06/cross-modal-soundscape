@@ -30,11 +30,13 @@ class SoundscapeOscSender:
         bright_q2: float,
         bright_q3: float,
         bright_q4: float,
+        saturation: float,
+        color_warmth: float,
     ) -> None:
         """
         Message layout in SuperCollider OSCdef:
         [sample_id, file_path, label, preset_index, energy,
-         contrast, edge_density, bright_q1..bright_q4]
+         contrast, edge_density, bright_q1..bright_q4, saturation, color_warmth]
         """
         self.client.send_message(
             self.config.address,
@@ -50,6 +52,8 @@ class SoundscapeOscSender:
                 float(bright_q2),
                 float(bright_q3),
                 float(bright_q4),
+                float(saturation),
+                float(color_warmth),
             ],
         )
 

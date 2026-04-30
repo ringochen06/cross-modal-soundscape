@@ -76,6 +76,13 @@ def extract_visual_features_python(image_path: Path) -> dict[str, float]:
     edges = cv2.Canny(gray, 100, 200)
     edge_density = float(np.mean(edges > 0))
 
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    saturation = float(np.mean(hsv[:, :, 1]) / 255.0)
+
+    r_mean = float(np.mean(img[:, :, 2]) / 255.0)  # BGR: channel 2 = R
+    b_mean = float(np.mean(img[:, :, 0]) / 255.0)  # BGR: channel 0 = B
+    color_warmth = max(0.0, min(1.0, (r_mean - b_mean + 1.0) * 0.5))
+
     def _b(region: np.ndarray) -> float:
         return max(0.0, min(1.0, float(np.mean(region) / 255.0)))
 
@@ -86,6 +93,8 @@ def extract_visual_features_python(image_path: Path) -> dict[str, float]:
         "bright_q2": _b(q2),
         "bright_q3": _b(q3),
         "bright_q4": _b(q4),
+        "saturation": saturation,
+        "color_warmth": color_warmth,
     }
 
 
@@ -150,6 +159,8 @@ def main() -> None:
             bright_q2=features["bright_q2"],
             bright_q3=features["bright_q3"],
             bright_q4=features["bright_q4"],
+            saturation=features["saturation"],
+            color_warmth=features["color_warmth"],
         )
         sent = True
 
@@ -160,9 +171,12 @@ def main() -> None:
         f"contrast={features['contrast']:.2f}, "
         f"edge_density={features['edge_density']:.2f}, "
         f"q1={features['bright_q1']:.2f}, q2={features['bright_q2']:.2f}, "
-        f"q3={features['bright_q3']:.2f}, q4={features['bright_q4']:.2f}"
+        f"q3={features['bright_q3']:.2f}, q4={features['bright_q4']:.2f}, "
+        f"sat={features['saturation']:.2f}, warmth={features['color_warmth']:.2f}"
     )
-    print(f"Sample: id={sample.sample_id}, path={sample.path}, preset={sample.preset_index}")
+    print(
+        f"Sample: id={sample.sample_id}, path={sample.path}, preset={sample.preset_index}"
+    )
     if sent:
         print("OSC message sent to SuperCollider at /soundscape/select.")
     else:
