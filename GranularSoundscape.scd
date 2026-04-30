@@ -24,8 +24,8 @@ Buffer.freeAll(s);
 
     // Sliders control these only (hpFreq fixed at 28 Hz in SynthDef).
     ~grainBase = (
-    	dens: 26, dur: 0.11, randAmt: 0.0, lpFreq: 800,
-    	reverbMix: 0.30, reverbRoom: 0.92, reverbDamp: 0.74,
+    	dens: 28, dur: 0.65, randAmt: 0.0, lpFreq: 4500, pos: 0.5,
+    	reverbMix: 0.60, reverbRoom: 0.93, reverbDamp: 0.28,
     	dryAmp: 0.0, amp: 0.48
     );
 
@@ -52,7 +52,7 @@ Buffer.freeAll(s);
     	var g = ~grainBase;
     	if (sn.notNil) {
     		sn.set(
-    			\dens, g[\dens], \dur, g[\dur], \randAmt, g[\randAmt], \lpFreq, g[\lpFreq],
+    			\dens, g[\dens], \dur, g[\dur], \randAmt, g[\randAmt], \lpFreq, g[\lpFreq], \pos, g[\pos].clip(0.0, 1.0),
     			\reverbMix, g[\reverbMix], \reverbRoom, g[\reverbRoom], \reverbDamp, g[\reverbDamp],
     			\dryAmp, g[\dryAmp], \amp, g[\amp].clip(0.05, 0.85),
     			\contrast, (~current[\contrast] ? 0.5).clip(0.0, 1.0),
@@ -88,7 +88,7 @@ Buffer.freeAll(s);
     	var g = ~grainBase;
     	if (~soundscapeEz[\dens].notNil) {
     		~soundscapeGuiSuppress = true;
-    		[\dens, \dur, \randAmt, \lpFreq, \reverbMix, \reverbRoom, \reverbDamp, \dryAmp, \amp].do { |k|
+    		[\dens, \dur, \randAmt, \lpFreq, \pos, \reverbMix, \reverbRoom, \reverbDamp, \dryAmp, \amp].do { |k|
     			~soundscapeEz[k].value_(g[k]);
     		};
     		~soundscapeGuiSuppress = false;
@@ -113,13 +113,14 @@ Buffer.freeAll(s);
 
     ~soundscapeOpenControlGUI = {
     	var w, hdr, mkSlider, rows, sliderRows;
-    	var gKeys = [\dens, \dur, \randAmt, \lpFreq, \reverbMix, \reverbRoom, \reverbDamp, \dryAmp, \amp];
-    	var gLabels = ["dens", "dur", "randAmt", "lpFreq", "reverb mix", "reverb room", "reverb damp", "dry amp", "amp (master)"];
+    	var gKeys = [\dens, \dur, \randAmt, \lpFreq, \pos, \reverbMix, \reverbRoom, \reverbDamp, \dryAmp, \amp];
+    	var gLabels = ["dens", "dur", "randAmt", "lpFreq", "position", "reverb mix", "reverb room", "reverb damp", "dry amp", "amp (master)"];
     	var specs = [
     		ControlSpec(2, 60, \exp, 1, ~grainBase[\dens]),
     		ControlSpec(0.005, 0.80, \exp, 0, ~grainBase[\dur]),
     		ControlSpec(0, 1.5, \lin, 0, ~grainBase[\randAmt]),
-    		ControlSpec(80, 3000, \exp, 0, ~grainBase[\lpFreq]),
+    		ControlSpec(200, 12000, \exp, 0, ~grainBase[\lpFreq]),
+    		ControlSpec(0, 1, \lin, 0, ~grainBase[\pos]),
     		ControlSpec(0, 1, \lin, 0, ~grainBase[\reverbMix]),
     		ControlSpec(0, 1, \lin, 0, ~grainBase[\reverbRoom]),
     		ControlSpec(0, 1, \lin, 0, ~grainBase[\reverbDamp]),
@@ -127,7 +128,7 @@ Buffer.freeAll(s);
     		ControlSpec(0.05, 0.85, \lin, 0, ~grainBase[\amp])
     	];
     	~soundscapeCloseControlGUI.();
-    	w = Window("GranularSoundscape — live controls", Rect(100, 80, 480, 560));
+    	w = Window("GranularSoundscape — live controls", Rect(100, 80, 480, 620));
     	hdr = StaticText(w).string_("OSC-driven values (read-only) update on each /soundscape/select.");
     	mkSlider = { |key, label, spec|
     		EZSlider(w, (440 @ 22), label, spec,
@@ -166,47 +167,50 @@ Buffer.freeAll(s);
     };
 
     SynthDef(\granularPlayer, {
-    	|out=0, bufnum=0, dens=26, dur=0.11, randAmt=0.0, lpFreq=800, amp=0.48,
-    	reverbMix=0.3, reverbRoom=0.92, reverbDamp=0.74, dryAmp=0,
+    	|out=0, bufnum=0, dens=28, dur=0.65, randAmt=0.0, lpFreq=4500, pos=0.5, amp=0.48,
+    	reverbMix=0.60, reverbRoom=0.93, reverbDamp=0.28, dryAmp=0,
     	energy=0.5, contrast=0.5, edgeDensity=0.3,
     	brightQ1=0.5, brightQ2=0.5, brightQ3=0.5, brightQ4=0.5,
     	saturation=0.5, colorWarmth=0.5|
     	var trig, posFrames, rate, pan, grains, dry, sig;
     	var densNow, durNow, randNow, lpNow, panBias;
-    	var nFrames = BufFrames.kr(bufnum);
-    	var masterLp1 = 8000, masterLp2 = 5000;
-    	var cloudCenter, posJitter, pitchDrift, scanHalf;
-    	var brightTB, pitchCenter, rSpread;
+    	var pitchDrift, brightTB, pitchCenter, rSpread;
+    	var grainAmp, durRand;
 
-    	// A: edge_density drives grain density over a wide range (0.4x–1.5x base)
-    	densNow = (dens * (0.40 + (edgeDensity.clip(0, 1) * 1.10))).clip(2, 60);
-    	// B: contrast shortens grain duration (high contrast → granular/articulate texture)
-    	durNow = (dur * (1.0 - (contrast.clip(0, 1) * 0.65))).clip(0.005, 0.90);
-    	// C: contrast + edge_density both drive randomness strongly
-    	randNow = (randAmt + (contrast.clip(0, 1) * 0.50) + (edgeDensity.clip(0, 1) * 0.35)).clip(0.0, 1.5);
+    	// A: edge_density nudges density; hard cap at 20 so grains stay distinct
+    	densNow = (dens * (0.65 + (edgeDensity.clip(0, 1) * 0.55))).clip(2, 40);
+    	// B: contrast shortens grains (durRand applied after trig is defined below)
+    	durNow = (dur * (1.0 - (contrast.clip(0, 1) * 0.38))).clip(0.03, 0.90);
+    	// C: pan scatter only — kept subtle so grains don't blur into noise
+    	randNow = (randAmt + (contrast.clip(0, 1) * 0.18) + (edgeDensity.clip(0, 1) * 0.12)).clip(0.0, 1.0);
     	brightTB = (((brightQ1 + brightQ2) - (brightQ3 + brightQ4)) * 0.5).clip(-1, 1);
-    	// E: absolute Hz offset instead of relative multiplier — perceptually uniform
-    	lpNow = (lpFreq + (brightTB * 800)).clip(80, 3000);
-    	// pan bias with wider range
-    	panBias = ((((brightQ2 + brightQ4) - (brightQ1 + brightQ3)) * 0.5).clip(-1, 1) * 0.70).lag(1.5);
+    	lpNow = (lpFreq + (brightTB * 800)).clip(80, 12000);
+    	panBias = ((((brightQ2 + brightQ4) - (brightQ1 + brightQ3)) * 0.5).clip(-1, 1) * 0.55).lag(3.0);
 
     	trig = Dust.ar(densNow * (0.96 + LFNoise1.kr(0.035).range(0, 0.06)));
-    	// F: energy widens buffer scan range (high energy → full buffer sweep)
-    	scanHalf = 0.15 + (energy.clip(0.0, 1.0) * 0.34);
-    	cloudCenter = SinOsc.kr(0.012).range(nFrames * (0.5 - scanHalf), nFrames * (0.5 + scanHalf));
-    	posJitter = TRand.ar(-0.05, 0.05, trig) * nFrames;
-    	posFrames = (cloudCenter + posJitter).clip(0, nFrames - 2);
-    	pitchDrift = 1 + LFNoise1.kr(0.18).range(-0.08, 0.08);
-    	// color_warmth shifts pitch center (warm→higher, cool→lower); saturation widens pitch spread
-    	pitchCenter = 1.0 + ((colorWarmth.clip(0, 1) - 0.5) * 0.24);
-    	rSpread = 0.08 + (saturation.clip(0, 1) * 0.32);
-    	rate = TRand.ar((pitchCenter - rSpread).clip(0.5, 1.5), (pitchCenter + rSpread).clip(0.5, 1.5), trig) * pitchDrift;
-    	pan = ((TRand.ar(-1.0, 1.0, trig) * randNow * 1.0)
-    		+ (LFNoise1.kr(1.0).range(-1.0, 1.0) * 0.12)
+    	durRand = TRand.ar(0.96, 1.04, trig);
+    	durNow = (durNow * durRand).clip(0.06, 0.90);
+    	// position drifts very slowly — long memory, no per-grain jump
+    	posFrames = (
+    		pos.clip(0, 1)
+    		+ LFNoise1.kr(0.07).range(-0.20, 0.20)
+    	).clip(0.0, 1.0);
+    	// shimmer: three slow detuned LFNoise1 — smoother, longer cycle
+    	pitchCenter = 1.018 + ((colorWarmth.clip(0, 1) - 0.5) * 0.08);
+    	rSpread = 0.028 + (saturation.clip(0, 1) * 0.06);
+    	pitchDrift = (
+    		LFNoise1.kr(0.08).range(pitchCenter - rSpread, pitchCenter + rSpread)
+    		+ LFNoise1.kr(0.13).range(pitchCenter - rSpread * 0.6, pitchCenter + rSpread * 0.6)
+    		+ LFNoise1.kr(0.06).range(pitchCenter - rSpread * 0.4, pitchCenter + rSpread * 0.4)
+    	) / 3.0;
+    	rate = pitchDrift;
+    	pan = ((TRand.ar(-1.0, 1.0, trig) * randNow * 0.4)
+    		+ (LFNoise1.kr(0.06).range(-1.0, 1.0) * 0.18)
     		+ panBias).clip(-1.0, 1.0);
-    	grains = GrainBuf.ar(2, trig, durNow, bufnum, rate, posFrames, pan, -2, 512);
+    	// slow kr breath — not per-grain, so no stutter
+    	grainAmp = LFNoise1.kr(0.22).range(0.82, 1.0);
+    	grains = GrainBuf.ar(2, trig, durNow, bufnum, rate, posFrames, 2, pan, -1, 512) * grainAmp;
     	grains = LeakDC.ar(grains);
-    	grains = BLowPass4.ar(grains, 5000, 0.55);
     	grains = LPF.ar(grains, lpNow);
     	grains = HPF.ar(grains, 28);
     	dry = Pan2.ar(PlayBuf.ar(1, bufnum, BufRateScale.kr(bufnum), loop: 1), 0);
@@ -218,7 +222,6 @@ Buffer.freeAll(s);
     		room: reverbRoom.clip(0, 1),
     		damp: reverbDamp.clip(0, 1)
     	);
-    	sig = LPF.ar(LPF.ar(sig, masterLp1), masterLp2);
     	sig = (sig * 1.05).tanh * (amp * (0.42 + (energy.clip(0.0, 1.0) * 0.58)));
     	Out.ar(out, sig);
     }).add;
@@ -234,7 +237,7 @@ Buffer.freeAll(s);
     	};
     	~current[\synth] = Synth(\granularPlayer, [
     		\bufnum, buf.bufnum,
-    		\dens, g[\dens], \dur, g[\dur], \randAmt, g[\randAmt], \lpFreq, g[\lpFreq],
+    		\dens, g[\dens], \dur, g[\dur], \randAmt, g[\randAmt], \lpFreq, g[\lpFreq], \pos, g[\pos] ? 0.5,
     		\amp, g[\amp].clip(0.05, 0.85),
     		\reverbMix, g[\reverbMix], \reverbRoom, g[\reverbRoom], \reverbDamp, g[\reverbDamp],
     		\dryAmp, g[\dryAmp],
