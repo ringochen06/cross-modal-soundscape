@@ -61,12 +61,26 @@ int main(int argc, char** argv) {
     const double bq3 = mean_brightness_01(q3);
     const double bq4 = mean_brightness_01(q4);
 
+    // Saturation: mean of HSV S channel, same as the Python path.
+    cv::Mat hsv;
+    cv::cvtColor(img, hsv, cv::COLOR_BGR2HSV);
+    const cv::Scalar hsv_mean = cv::mean(hsv);
+    const double saturation = clamp01(hsv_mean[1] / 255.0);
+
+    // Color warmth: (R - B + 1) / 2 on channel means (img is BGR).
+    const cv::Scalar bgr_mean = cv::mean(img);
+    const double r_mean = bgr_mean[2] / 255.0;
+    const double b_mean = bgr_mean[0] / 255.0;
+    const double color_warmth = clamp01((r_mean - b_mean + 1.0) * 0.5);
+
     const double c = clamp01(contrast);
     const double e = clamp01(edge_density);
 
     std::cout << std::fixed << std::setprecision(6);
     std::cout << "{\"contrast\":" << c << ",\"edge_density\":" << e
               << ",\"bright_q1\":" << bq1 << ",\"bright_q2\":" << bq2
-              << ",\"bright_q3\":" << bq3 << ",\"bright_q4\":" << bq4 << "}\n";
+              << ",\"bright_q3\":" << bq3 << ",\"bright_q4\":" << bq4
+              << ",\"saturation\":" << saturation
+              << ",\"color_warmth\":" << color_warmth << "}\n";
     return 0;
 }

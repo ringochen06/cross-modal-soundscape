@@ -177,7 +177,7 @@ Buffer.freeAll(s);
     	var pitchDrift, brightTB, pitchCenter, rSpread;
     	var grainAmp, durRand;
 
-    	// A: edge_density nudges density; hard cap at 20 so grains stay distinct
+    	// A: edge_density nudges density; hard cap at 40 so grains stay distinct
     	densNow = (dens * (0.65 + (edgeDensity.clip(0, 1) * 0.55))).clip(2, 40);
     	// B: contrast shortens grains (durRand applied after trig is defined below)
     	durNow = (dur * (1.0 - (contrast.clip(0, 1) * 0.38))).clip(0.03, 0.90);
@@ -226,6 +226,17 @@ Buffer.freeAll(s);
     	Out.ar(out, sig);
     }).add;
 
+    // Free every cached buffer except the one now playing. Called only after the
+    // new synth has started, so the old synth never reads a freed buffer.
+    ~soundscapeFreeStaleBuffers = { |keep_id|
+    	~buffers.keys.copy.do { |id|
+    		if (id != keep_id) {
+    			~buffers[id].free;
+    			~buffers.removeAt(id);
+    		};
+    	};
+    };
+
     ~startGranularWithBuf = { |buf, energy, contrast, edge_density, bq1, bq2, bq3, bq4, sat, warmth|
     	var g = ~grainBase, oldSynth = ~current[\synth];
     	if (buf.numFrames == 0) {
@@ -245,6 +256,7 @@ Buffer.freeAll(s);
     		\brightQ1, bq1, \brightQ2, bq2, \brightQ3, bq3, \brightQ4, bq4,
     		\saturation, sat, \colorWarmth, warmth
     	]);
+    	~soundscapeFreeStaleBuffers.(~current[\sample_id]);
     };
 
     ~startGranular = { |sample_id, path, energy, contrast, edge_density, bq1, bq2, bq3, bq4, sat, warmth|
@@ -275,7 +287,6 @@ Buffer.freeAll(s);
     	var edge_density = msg[7].asFloat;
     	var bq1 = msg[8].asFloat, bq2 = msg[9].asFloat, bq3 = msg[10].asFloat, bq4 = msg[11].asFloat;
     	var sat = msg[12].asFloat, warmth = msg[13].asFloat;
-    	var old_id = ~current[\sample_id];
 
     	["Received", sample_id, label, energy, contrast, edge_density, bq1, bq2, bq3, bq4, sat, warmth].postln;
 
@@ -291,12 +302,8 @@ Buffer.freeAll(s);
     	~current[\saturation] = sat;
     	~current[\color_warmth] = warmth;
 
+    	// Old buffer is released inside ~startGranularWithBuf once the new synth is up.
     	~startGranular.(sample_id, file_path, energy, contrast, edge_density, bq1, bq2, bq3, bq4, sat, warmth);
-
-    	if (old_id.notNil and: { old_id != sample_id } and: { ~buffers[old_id].notNil }) {
-    		~buffers[old_id].free;
-    		~buffers.removeAt(old_id);
-    	};
     	~soundscapeSyncOscReadout.();
     }, '/soundscape/select');
 
