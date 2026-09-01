@@ -2,7 +2,7 @@
 
 Default in this repo is **Python** `opencv-python` in `main.py`. Use this if you want the same features from a **native binary** instead: set `VISUAL_FEATURES_BIN` to the built `visual_features` executable (see project `README.md`).
 
-Builds `visual_features`: reads an image path, prints one JSON line with `contrast`, `edge_density`, and quadrant means `bright_q1`..`bright_q4` (top-left, top-right, bottom-left, bottom-right; same semantics as the Python OpenCV path).
+Builds `visual_features`: reads an image path, prints one JSON line with `contrast`, `edge_density`, quadrant means `bright_q1`..`bright_q4` (top-left, top-right, bottom-left, bottom-right), `saturation`, and `color_warmth` — same semantics as the Python OpenCV path in `main.py`.
 
 ## macOS (Homebrew)
 

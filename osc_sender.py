@@ -72,6 +72,8 @@ if __name__ == "__main__":
         bright_q2=0.7,
         bright_q3=0.4,
         bright_q4=0.6,
+        saturation=0.5,
+        color_warmth=0.5,
     )
     print("Sent test OSC message to SuperCollider.")
 

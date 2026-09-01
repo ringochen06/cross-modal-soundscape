@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Sequence, Tuple
@@ -38,13 +39,25 @@ class ClipSemanticRetriever:
         self.config.cache_dir.mkdir(parents=True, exist_ok=True)
 
     def _text_cache_path(self) -> Path:
+        """
+        Cache file is keyed by model, pretrained tag, and the exact label list
+        (content + order), so editing audio_mapping.json invalidates it.
+        """
         safe_model = self.config.model_name.replace("/", "_")
-        return self.config.cache_dir / f"text_embeds_{safe_model}.npy"
+        safe_pretrained = self.config.pretrained.replace("/", "_")
+        label_key = "\n".join(self.labels).encode("utf-8")
+        label_hash = hashlib.sha1(label_key).hexdigest()[:12]
+        return (
+            self.config.cache_dir
+            / f"text_embeds_{safe_model}_{safe_pretrained}_{label_hash}.npy"
+        )
 
     def _load_or_compute_text_embeds(self) -> np.ndarray:
         cache_path = self._text_cache_path()
         if cache_path.exists():
-            return np.load(cache_path)
+            cached = np.load(cache_path)
+            if cached.shape[0] == len(self.labels):
+                return cached
 
         with torch.no_grad():
             text_tokens = self.tokenizer(self.labels)

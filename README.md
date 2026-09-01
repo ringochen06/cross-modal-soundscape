@@ -51,7 +51,9 @@ GUI sliders set the base values (`~grainBase`); OSC/visual inputs modulate as ab
 }
 ```
 
-Add entries for every label you want retrievable; if the winning CLIP label is missing from the JSON, `audio_selector.py` falls back to a random sample from the first label (sorted key order).
+Add entries for every label you want retrievable. Only labels with at least one existing audio file are offered to CLIP; entries whose file is missing are skipped with a warning on stderr. If the winning CLIP label is somehow missing from the map, `audio_selector.py` falls back to a random sample from the first label (sorted key order).
+
+The CLIP text-embedding cache in `.clip_cache/` is keyed by model and by the exact label list, so editing labels automatically recomputes it.
 
 3. In SuperCollider, open `GranularSoundscape.scd`: adjust the initial `s.options` block for your interface, boot the server, then evaluate the large `(` … `)` block to register the SynthDef and OSCdef. The script’s header includes `s.quit`; remove or comment that line if you want the audio server to stay up after evaluating those setup lines.
 4. Run Python: `python main.py path/to/image.jpg`

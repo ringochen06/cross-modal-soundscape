@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import random
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List
@@ -35,14 +36,31 @@ class LabelToAudioMap:
         for label, entries in raw.items():
             samples = []
             for e in entries:
-                samples.append(
-                    AudioSample(
-                        sample_id=e["sample_id"],
-                        path=self.project_root / e["path"],
-                        preset_index=int(e["preset_index"]),
-                    )
+                sample = AudioSample(
+                    sample_id=e["sample_id"],
+                    path=self.project_root / e["path"],
+                    preset_index=int(e["preset_index"]),
                 )
-            self._label_to_samples[label] = samples
+                if not sample.path.is_file():
+                    print(
+                        f"audio_mapping.json: skipping '{sample.sample_id}' "
+                        f"(label '{label}'): file not found: {sample.path}",
+                        file=sys.stderr,
+                    )
+                    continue
+                samples.append(sample)
+            if samples:
+                self._label_to_samples[label] = samples
+            else:
+                print(
+                    f"audio_mapping.json: label '{label}' has no playable samples; "
+                    "it will not be offered to CLIP.",
+                    file=sys.stderr,
+                )
+        if not self._label_to_samples:
+            raise FileNotFoundError(
+                "audio_mapping.json has no labels with existing audio files."
+            )
 
     def available_labels(self) -> List[str]:
         return list(self._label_to_samples.keys())
